@@ -29,7 +29,7 @@ jobs:
           cd engine && npm install --no-audit --no-fund
       - name: Python audio deps + Indonesian voice preset
         run: |
-          pip install -q edge-tts numpy scipy
+          pip install -q edge-tts numpy scipy pillow
           python3 - <<'PY'
           import pathlib
           p = pathlib.Path("engine/core/audio/tts_align.py")
@@ -42,10 +42,12 @@ jobs:
           PY
       - name: Readcheck dual aspect
         run: |
+          set -o pipefail
           mkdir -p out
           node engine/core/render/readcheck.mjs "$GITHUB_WORKSPACE/index.html" --aspect both | tee out/readcheck.json
       - name: Build film 16:9
         run: |
+          set -o pipefail
           node engine/core/build-film.mjs "$GITHUB_WORKSPACE/index.html" \
             --aspect 16:9 --fps 30 --require-voice \
             --out out/pagedangan-dossier-16x9.mp4 \
