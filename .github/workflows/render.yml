@@ -1,0 +1,67 @@
+name: render
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install system tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-liberation > /dev/null
+          ffmpeg -version | head -1
+          google-chrome --version || chromium --version || true
+      - name: Clone explainer-video engine
+        run: |
+          git clone --depth 1 https://github.com/doorlessai/explainer-video.git engine
+          cd engine && npm install --no-audit --no-fund
+      - name: Python audio deps + Indonesian voice preset
+        run: |
+          pip install -q edge-tts numpy scipy
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path("engine/core/audio/tts_align.py")
+          s = p.read_text()
+          if '"id":' not in s:
+              s = s.replace('"pt-female": "pt-BR-FranciscaNeural",',
+                            '"pt-female": "pt-BR-FranciscaNeural",\n    "id": "id-ID-ArdiNeural",')
+              p.write_text(s)
+          print("id voice preset:", '"id": "id-ID-ArdiNeural"' in p.read_text())
+          PY
+      - name: Readcheck dual aspect
+        run: |
+          mkdir -p out
+          node engine/core/render/readcheck.mjs "$GITHUB_WORKSPACE/index.html" --aspect both | tee out/readcheck.json
+      - name: Build film 16:9
+        run: |
+          node engine/core/build-film.mjs "$GITHUB_WORKSPACE/index.html" \
+            --aspect 16:9 --fps 30 --require-voice \
+            --out out/pagedangan-dossier-16x9.mp4 \
+            --poster out/poster.webp | tee out/build.json
+      - name: Frames and probe
+        run: |
+          for spec in "6 frame-awal" "56 frame-tengah" "104 frame-akhir"; do
+            set -- $spec
+            ffmpeg -v error -ss "$1" -i out/pagedangan-dossier-16x9.mp4 -frames:v 1 "out/$2.png"
+          done
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate -show_entries format=duration,size \
+            -of default=noprint_wrappers=1 out/pagedangan-dossier-16x9.mp4 | tee out/ffprobe.txt
+          ffmpeg -i out/pagedangan-dossier-16x9.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -14 | tee out/loudness.txt
+          ls -lh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pagedangan-dossier
+          path: out/
+          retention-days: 14

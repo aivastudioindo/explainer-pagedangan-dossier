@@ -1,0 +1,4 @@
+.venv-tts/
+engine/
+out/
+node_modules/

@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berkas Pagedangan</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { createRng, lerp, noise2D, smoothstep, clamp, withAlpha } from "/core/runtime/motion.js";
+
+const DUR = 112;
+const LINES = [
+  { at: 0.3,  text: "Dua belas lewat sembilan belas menit, dini hari. Laporan masuk melalui layanan 110. Sekitar tiga belas jam kemudian, terduga pelakunya ditangkap. Namun berkas ini dimulai jauh sebelum malam itu." },
+  { at: 12.3, text: "Pagedangan, Kabupaten Tangerang, 24 Desember 2026. Dua pengendara sepeda motor disiram cairan kimia berbahaya oleh orang tak dikenal. Remaja berinisial A, 17 tahun, meninggal setelah dirawat. Pria yang bersamanya mengalami luka bakar." },
+  { at: 25.3, text: "Menurut polisi, terduga pelakunya pria 42 tahun berinisial A.S., mantan pacar A. Mereka berkenalan pada September. Hubungan itu berakhir pada awal Desember. Selisih usia mereka 25 tahun." },
+  { at: 36.8, text: "Di sinilah arsipnya mulai berbicara. Polisi menyebut A.S. diduga membuntuti A dua kali sebelum kejadian: 12 dan 22 Desember. Dua tanggal. Dua peringatan yang baru terbaca setelah semuanya terlambat." },
+  { at: 48.3, text: "Malam itu, ia diduga menyamar sebagai pengemudi ojek online, mendekati sepeda motor korban, menyiramkan cairan tersebut, lalu pergi. Polisi menduga motifnya sakit hati dan cemburu. Motif pasti masih didalami." },
+  { at: 60.3, text: "Hasil autopsi, menurut polisi, menunjukkan A meninggal akibat trauma cairan kimia asam kuat yang terhirup dan menyumbat saluran napasnya. Cairan itu disebut berasal dari toko milik tersangka di Pasar Kemis." },
+  { at: 72.3, text: "Penyelidikan bergerak cepat. Olah tempat kejadian, keterangan saksi, dan rekaman kamera pengawas mengarah pada satu nama. Pukul 13.30, A.S. ditangkap di rumah temannya di Menteng, Jakarta Pusat." },
+  { at: 84.3, text: "Polisi menyita jeriken sisa cairan kimia, sepeda motor, ponsel, pakaian, corong, dan saringan. A.S. ditahan, dijerat pasal berlapis, termasuk dugaan pembunuhan berencana dan kekerasan terhadap anak yang mengakibatkan kematian." },
+  { at: 96.3, text: "Berkas ini belum selesai. Hasil uji laboratorium dan proses pengadilan masih harus menentukan segalanya. Satu hal perlu diingat: penguntitan bukan tanda cinta. Itu tanda bahaya. Simpan buktinya, beri tahu orang tepercaya, dan laporkan ke 110." },
+];
+const BOUNDS = [0, ...LINES.slice(1).map(l => l.at - 0.4), DUR];
+
+const stage = new ExplainerStage({
+  id: "pagedangan-dossier", title: "Berkas Pagedangan", bg: "#101010",
+  fps: 30, duration: DUR,
+  events: [
+    { t: 0.5, sfx: "paper_flip", gain: 0.4 }, { t: 6.2, sfx: "data_tick", gain: 0.45 },
+    { t: 12.0, sfx: "sub_drop", gain: 0.4 }, { t: 25.0, sfx: "paper_flip", gain: 0.35 },
+    { t: 36.6, sfx: "marker", gain: 0.45 }, { t: 41.5, sfx: "data_tick", gain: 0.5 },
+    { t: 48.1, sfx: "whoosh", gain: 0.35 }, { t: 60.1, sfx: "shutter", gain: 0.3 },
+    { t: 72.1, sfx: "radar_ping", gain: 0.4 }, { t: 78.5, sfx: "stamp", gain: 0.45 },
+    { t: 84.1, sfx: "paper_flip", gain: 0.35 }, { t: 96.1, sfx: "sub_drop", gain: 0.42 },
+    { t: 104.5, sfx: "stamp", gain: 0.5 },
+  ],
+});
+stage.meta.bgm = "docu_drone";
+stage.meta.lang = "id";
+stage.meta.narration = LINES;
+
+const ink = "#101010", paper = "#EAE9E5", red = "#D83D43", cyan = "#98B7BA", amber = "#C7AD79";
+const mono = '"Courier New", monospace', serif = 'Georgia, "Times New Roman", serif';
+const sans = '"Helvetica Neue", Arial, sans-serif';
+const { ctx } = stage;
+let A = 1; // scene alpha
+
+function T(s, x, y, size, opts = {}) {
+  stage.drawText(s, x, y, { family: sans, weight: 300, color: paper, baseline: "middle",
+    size, alpha: A * (opts.alpha ?? 1), ...opts, alpha: A * (opts.alpha ?? 1) });
+}
+function line(x1, y1, x2, y2, color, w = 2, alpha = 1, dash = null) {
+  ctx.save(); ctx.globalAlpha = A * alpha; ctx.strokeStyle = color; ctx.lineWidth = w;
+  if (dash) ctx.setLineDash(dash);
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
+}
+function dot(x, y, r, color, alpha = 1) {
+  ctx.save(); ctx.globalAlpha = A * alpha; ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+function ring(x, y, r, color, w = 2, alpha = 1) {
+  ctx.save(); ctx.globalAlpha = A * alpha; ctx.strokeStyle = color; ctx.lineWidth = w;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+}
+function card(x, y, w, h, fill, rot = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.globalAlpha = A;
+  ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowBlur = 34; ctx.shadowOffsetY = 14;
+  ctx.fillStyle = fill; ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.shadowBlur = 0; ctx.fillStyle = red; ctx.fillRect(-w / 2, -h / 2, 6, h);
+  ctx.restore();
+}
+const ease = x => smoothstep(clamp(x, 0, 1));
+
+function backdrop(t) {
+  const { W, H } = stage;
+  ctx.fillStyle = ink; ctx.fillRect(0, 0, W, H);
+  // faint archive grid
+  ctx.save(); ctx.strokeStyle = "rgba(234,233,229,0.045)"; ctx.lineWidth = 1;
+  const step = stage.isPortrait ? 90 : 120;
+  for (let x = step; x < W; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = step; y < H; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.restore();
+  // film grain, deterministic per frame
+  const rng = createRng(7000 + Math.floor(t * 30));
+  ctx.save(); ctx.fillStyle = "#EAE9E5";
+  for (let i = 0; i < 260; i++) {
+    ctx.globalAlpha = 0.028 * rng();
+    ctx.fillRect(rng() * W, rng() * H, 1.6, 1.6);
+  }
+  ctx.restore();
+  // vignette
+  const g = ctx.createRadialGradient(W / 2, H * 0.46, H * 0.24, W / 2, H * 0.5, H * 0.78);
+  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.55)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // red thread across the top, filling with time
+  const y = stage.isPortrait ? 96 : 64, x0 = stage.safe.left, x1 = stage.safe.right;
+  ctx.save(); ctx.globalAlpha = 0.22; ctx.strokeStyle = paper; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.strokeStyle = red; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + (x1 - x0) * clamp(t / DUR, 0, 1), y); ctx.stroke(); ctx.restore();
+}
+
+function header() {
+  const keep = A; A = 1;
+  const y = stage.isPortrait ? 140 : 104, s = stage.isPortrait ? 21 : 20;
+  T("B E R K A S   P A G E D A N G A N", stage.safe.left, y, s, { family: mono, alpha: 0.55, maxWidth: stage.safe.w * 0.62 });
+  T("24.12.2026", stage.safe.right, y, s, { family: mono, alpha: 0.55, align: "right" });
+  A = keep;
+}
+
+function captions(t) {
+  const { W, H, isPortrait: P } = stage;
+  const idx = LINES.findIndex((l, i) => t >= l.at && t < (LINES[i + 1]?.at ?? DUR));
+  if (idx < 0) return;
+  const start = LINES[idx].at, end = LINES[idx + 1]?.at ?? DUR;
+  const words = LINES[idx].text.split(/\s+/);
+  const maxChars = P ? 40 : 66, chunks = [];
+  let cur = "";
+  for (const w of words) {
+    if ((cur + " " + w).trim().length > maxChars && cur) { chunks.push(cur); cur = w; }
+    else cur = (cur + " " + w).trim();
+  }
+  if (cur) chunks.push(cur);
+  const totalChars = chunks.reduce((n, c) => n + c.length, 0);
+  let acc = start, active = chunks[chunks.length - 1];
+  for (const c of chunks) {
+    const dur = (end - start) * (c.length / totalChars);
+    if (t < acc + dur) { active = c; break; }
+    acc += dur;
+  }
+  const size = P ? 35 : 36, y = H - (P ? 150 : 84);
+  ctx.save();
+  ctx.font = `600 ${size}px ${sans}`;
+  const tw = Math.min(ctx.measureText(active).width, stage.safe.w - 70);
+  ctx.fillStyle = "rgba(8,8,8,0.82)";
+  ctx.beginPath(); ctx.roundRect(W / 2 - tw / 2 - 30, y - 36, tw + 60, 72, 10); ctx.fill();
+  ctx.strokeStyle = withAlpha(red, 0.5); ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.restore();
+  const keep = A; A = 1;
+  T(active, W / 2, y, size, { weight: 600, align: "center", maxWidth: stage.safe.w - 70 });
+  A = keep;
+}
+
+// ---- scenes -------------------------------------------------------------
+function s1(t, p) { // 00.19 -> 13 jam
+  const { W, H, isPortrait: P } = stage, cx = W / 2;
+  const q = ease((p - 0.42) / 0.18);
+  T("00.19", cx, H * (P ? 0.30 : 0.36), P ? 170 : 210, { family: mono, weight: 400, align: "center", alpha: 1 - q * 0.55 });
+  T("DINI HARI — LAPORAN MASUK KE 110", cx, H * (P ? 0.30 : 0.36) + (P ? 130 : 150), P ? 30 : 32,
+    { family: mono, align: "center", alpha: (1 - q * 0.4) * 0.85, letterSpacing: 3, maxWidth: stage.safe.w });
+  line(cx - (P ? 260 : 420), H * (P ? 0.44 : 0.60), cx + (P ? 260 : 420), H * (P ? 0.44 : 0.60), red, 3, q);
+  T("13 JAM", cx, H * (P ? 0.53 : 0.70), P ? 120 : 130, { family: mono, weight: 700, color: red, align: "center", alpha: q });
+  T("kemudian, terduga pelakunya ditangkap", cx, H * (P ? 0.53 : 0.70) + (P ? 100 : 105), P ? 34 : 36,
+    { family: serif, style: "italic", align: "center", alpha: q * 0.9, maxWidth: stage.safe.w });
+}
+function s2(t, p) { // peta skematik
+  const { W, H, isPortrait: P } = stage;
+  T("24 DESEMBER 2026", W / 2, H * (P ? 0.17 : 0.20), P ? 44 : 48, { family: mono, align: "center", letterSpacing: 4 });
+  const pag = P ? [W * 0.34, H * 0.52] : [W * 0.30, H * 0.56];
+  const kem = P ? [W * 0.30, H * 0.33] : [W * 0.20, H * 0.36];
+  const men = P ? [W * 0.68, H * 0.40] : [W * 0.76, H * 0.38];
+  const draw = ease(p / 0.55);
+  const seg = (a, b, color, w, dash) => {
+    const x = lerp(a[0], b[0], draw), y = lerp(a[1], b[1], draw);
+    ctx.save(); ctx.globalAlpha = A * 0.9; ctx.strokeStyle = color; ctx.lineWidth = w;
+    if (dash) ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(x, y); ctx.stroke(); ctx.restore();
+  };
+  seg(kem, pag, cyan, 2.5, [7, 9]);
+  seg(pag, men, amber, 3, null);
+  ring(pag[0], pag[1], 26 + 10 * Math.sin(t * 2.2), red, 2.5, 0.8);
+  dot(pag[0], pag[1], 11, red); dot(kem[0], kem[1], 8, cyan); dot(men[0], men[1], 8, amber);
+  T("PAGEDANGAN", pag[0], pag[1] + 58, P ? 34 : 36, { family: mono, align: "center", letterSpacing: 2 });
+  T("Kabupaten Tangerang", pag[0], pag[1] + 102, P ? 28 : 29, { family: serif, style: "italic", align: "center", alpha: 0.8 });
+  T("PASAR KEMIS", kem[0], kem[1] - 44, P ? 28 : 30, { family: mono, align: "center", color: cyan, maxWidth: P ? 360 : 420 });
+  T("MENTENG", men[0], men[1] - 44, P ? 28 : 30, { family: mono, align: "center", color: amber });
+  T("Jakarta Pusat", men[0], men[1] + 46, P ? 26 : 27, { family: serif, style: "italic", align: "center", alpha: 0.8 });
+  const q = ease((p - 0.5) / 0.2);
+  T("A (17) meninggal setelah dirawat", W / 2, H * (P ? 0.68 : 0.80), P ? 38 : 40,
+    { align: "center", color: red, weight: 600, alpha: q, maxWidth: stage.safe.w });
+  T("pria yang bersamanya luka bakar", W / 2, H * (P ? 0.68 : 0.80) + 56, P ? 32 : 33,
+    { align: "center", alpha: q * 0.85, maxWidth: stage.safe.w });
+  T("peta ilustrasi, tidak berskala", stage.safe.left, H * (P ? 0.76 : 0.86), 22,
+    { family: serif, style: "italic", alpha: 0.55 });
+}
+function s3(t, p) { // dua kartu
+  const { W, H, isPortrait: P } = stage;
+  const cw = P ? 560 : 520, ch = P ? 430 : 470;
+  const ax = P ? W * 0.5 : W * 0.31, ay = P ? H * 0.30 : H * 0.46;
+  const bx = P ? W * 0.5 : W * 0.69, by = P ? H * 0.60 : H * 0.46;
+  card(ax, ay, cw, ch, paper, -0.012);
+  card(bx, by, cw, ch, "#1B1B1B", 0.012);
+  T("A", ax, ay - ch * 0.18, 150, { family: mono, color: ink, align: "center", weight: 700 });
+  T("17 tahun", ax, ay + ch * 0.16, 44, { family: mono, color: ink, align: "center" });
+  T("korban", ax, ay + ch * 0.32, 30, { family: serif, style: "italic", color: ink, align: "center", alpha: 0.75 });
+  T("AS", bx, by - ch * 0.18, 150, { family: mono, align: "center", weight: 700 });
+  T("42 tahun", bx, by + ch * 0.16, 44, { family: mono, align: "center" });
+  T("terduga pelaku, menurut polisi", bx, by + ch * 0.32, 29, { family: serif, style: "italic", align: "center", alpha: 0.8, maxWidth: cw - 60 });
+  if (!P) line(ax + cw / 2 + 26, ay, bx - cw / 2 - 26, by, red, 3, ease(p / 0.4));
+  const q = ease((p - 0.45) / 0.2);
+  T("SEPTEMBER → AWAL DESEMBER", W / 2, H * (P ? 0.78 : 0.78), P ? 34 : 38,
+    { family: mono, align: "center", letterSpacing: 3, alpha: q, maxWidth: stage.safe.w });
+  T("selisih usia 25 tahun", W / 2, H * (P ? 0.78 : 0.78) + 58, P ? 34 : 36,
+    { family: serif, style: "italic", color: red, align: "center", alpha: q });
+}
+function s4(t, p) { // linimasa pembuntutan
+  const { W, H, isPortrait: P } = stage;
+  T("DUA TANGGAL SEBELUM MALAM ITU", W / 2, H * (P ? 0.20 : 0.24), P ? 38 : 42,
+    { family: mono, align: "center", letterSpacing: 3, maxWidth: stage.safe.w });
+  const y = H * (P ? 0.46 : 0.50), x0 = W * (P ? 0.16 : 0.18), x1 = W * (P ? 0.84 : 0.82);
+  line(x0, y, x1, y, cyan, 2.5, 0.8);
+  const pts = [
+    { x: lerp(x0, x1, 0.12), d: "12", s: "DESEMBER", note: "dugaan pembuntutan pertama", on: ease(p / 0.3) },
+    { x: lerp(x0, x1, 0.58), d: "22", s: "DESEMBER", note: "dugaan pembuntutan kedua", on: ease((p - 0.3) / 0.3) },
+    { x: lerp(x0, x1, 0.94), d: "24", s: "DESEMBER", note: "serangan dini hari", on: ease((p - 0.62) / 0.25) },
+  ];
+  for (const pt of pts) {
+    ring(pt.x, y, 30, red, 2.5, pt.on);
+    dot(pt.x, y, 9, red, pt.on);
+    T(pt.d, pt.x, y - 92, 84, { family: mono, weight: 700, align: "center", alpha: pt.on });
+    T(pt.s, pt.x, y - 168, 26, { family: mono, align: "center", letterSpacing: 4, alpha: pt.on * 0.8 });
+    T(pt.note, pt.x, y + 74, P ? 27 : 29, { family: serif, style: "italic", align: "center",
+      alpha: pt.on * 0.9, maxWidth: P ? 300 : 430 });
+  }
+  T("menurut keterangan polisi", W / 2, H * (P ? 0.66 : 0.74), 28,
+    { family: serif, style: "italic", align: "center", alpha: 0.65 });
+}
+function s5(t, p) { // jalan malam
+  const { W, H, isPortrait: P } = stage, cx = W / 2, horizon = H * (P ? 0.34 : 0.30), bottom = H * (P ? 0.80 : 0.86);
+  const spread = P ? W * 0.46 : W * 0.34;
+  line(cx - 60, horizon, cx - spread, bottom, cyan, 3, 0.75);
+  line(cx + 60, horizon, cx + spread, bottom, cyan, 3, 0.75);
+  for (let i = 0; i < 7; i++) {
+    const f = ((i / 7) + (t * 0.14) % (1 / 7)) ** 1.7;
+    const y = lerp(horizon, bottom, f), len = lerp(8, 74, f);
+    line(cx, y, cx, y + len, amber, lerp(2, 7, f), 0.85);
+  }
+  // dua titik pengendara + garis pendekatan
+  const vy = lerp(horizon, bottom, 0.52), vx = cx - spread * 0.28;
+  const ay2 = lerp(horizon, bottom, 0.70), ax2 = cx + spread * 0.42;
+  dot(vx, vy, 13, paper); ring(vx, vy, 30, paper, 2, 0.7);
+  dot(ax2, ay2, 13, red); ring(ax2, ay2, 30, red, 2, 0.85);
+  const q = ease((p - 0.3) / 0.35);
+  ctx.save(); ctx.globalAlpha = A * q; ctx.strokeStyle = red; ctx.lineWidth = 3; ctx.setLineDash([10, 10]);
+  ctx.beginPath(); ctx.moveTo(ax2, ay2);
+  ctx.quadraticCurveTo(cx + spread * 0.1, (vy + ay2) / 2, lerp(ax2, vx, q), lerp(ay2, vy, q));
+  ctx.stroke(); ctx.restore();
+  T("MALAM 24 DESEMBER", cx, H * (P ? 0.19 : 0.17), P ? 40 : 44, { family: mono, align: "center", letterSpacing: 4 });
+  const q2 = ease((p - 0.55) / 0.2);
+  T("diduga menyamar sebagai pengemudi ojek online", cx, H * (P ? 0.86 : 0.90) - 44, P ? 33 : 36,
+    { align: "center", alpha: q2, maxWidth: stage.safe.w });
+}
+function s6(t, p) { // autopsi
+  const { W, H, isPortrait: P } = stage, cx = W / 2;
+  const cw = P ? 820 : 1080, ch = P ? 760 : 560, cy = H * (P ? 0.44 : 0.46);
+  card(cx, cy, cw, ch, paper, 0.006);
+  T("HASIL AUTOPSI", cx, cy - ch * 0.34, P ? 46 : 50, { family: mono, color: ink, align: "center", letterSpacing: 5, weight: 700 });
+  T("menurut keterangan polisi", cx, cy - ch * 0.34 + 58, 29, { family: serif, style: "italic", color: ink, align: "center", alpha: 0.7 });
+  const rows = ["trauma cairan kimia asam kuat", "yang terhirup, mengiritasi dan", "menyumbat saluran napas"];
+  rows.forEach((r, i) => {
+    const on = ease((p - 0.15 - i * 0.18) / 0.18);
+    T(r, cx, cy - ch * 0.08 + i * (P ? 66 : 62), P ? 40 : 42, { color: ink, align: "center", alpha: on, maxWidth: cw - 110 });
+  });
+  const q = ease((p - 0.68) / 0.2);
+  T("cairan disebut berasal dari toko tersangka di Pasar Kemis", cx, H * (P ? 0.72 : 0.80), P ? 32 : 34,
+    { family: serif, style: "italic", align: "center", alpha: q, maxWidth: stage.safe.w });
+}
+function s7(t, p) { // penyelidikan -> penangkapan
+  const { W, H, isPortrait: P } = stage, cx = W / 2;
+  const items = ["olah tempat kejadian", "keterangan saksi", "rekaman kamera pengawas"];
+  items.forEach((s, i) => {
+    const on = ease((p - i * 0.16) / 0.18);
+    const y = H * (P ? 0.24 + i * 0.085 : 0.24 + i * 0.11);
+    dot(cx - (P ? 330 : 430), y, 8, cyan, on);
+    T(s, cx - (P ? 290 : 390), y, P ? 36 : 40, { alpha: on, maxWidth: P ? 640 : 820 });
+    line(cx - (P ? 330 : 430), y + 26, cx, H * (P ? 0.58 : 0.62), cyan, 1.6, on * 0.4, [5, 8]);
+  });
+  const q = ease((p - 0.55) / 0.2);
+  T("13.30", cx, H * (P ? 0.66 : 0.70), P ? 130 : 150, { family: mono, weight: 700, color: red, align: "center", alpha: q });
+  T("AS ditangkap di Menteng, Jakarta Pusat", cx, H * (P ? 0.66 : 0.70) + (P ? 110 : 120), P ? 36 : 40,
+    { align: "center", alpha: q, maxWidth: stage.safe.w });
+}
+function s8(t, p) { // barang bukti + pasal
+  const { W, H, isPortrait: P } = stage;
+  T("BARANG BUKTI YANG DISITA", P ? W / 2 : W * 0.30, H * (P ? 0.18 : 0.20), P ? 36 : 38,
+    { family: mono, align: "center", letterSpacing: 3, maxWidth: P ? stage.safe.w : 760 });
+  const items = ["jeriken sisa cairan kimia", "sepeda motor", "ponsel", "pakaian", "corong dan saringan"];
+  items.forEach((s, i) => {
+    const on = ease((p - i * 0.1) / 0.16);
+    const y = H * (P ? 0.25 + i * 0.062 : 0.30 + i * 0.095);
+    const x = P ? W * 0.20 : W * 0.13;
+    ctx.save(); ctx.globalAlpha = A * on; ctx.strokeStyle = red; ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, y - 13, 26, 26); ctx.restore();
+    T(s, x + 52, y, P ? 35 : 38, { alpha: on, maxWidth: P ? 680 : 640 });
+  });
+  const q = ease((p - 0.5) / 0.2);
+  const cw = P ? 840 : 720, ch = P ? 400 : 520;
+  const cx2 = P ? W / 2 : W * 0.72, cy2 = P ? H * 0.70 : H * 0.50;
+  const keep = A; A = keep * q;
+  card(cx2, cy2, cw, ch, paper, -0.008);
+  T("PASAL BERLAPIS", cx2, cy2 - ch * 0.33, P ? 42 : 46, { family: mono, color: ink, align: "center", weight: 700, letterSpacing: 3 });
+  T("dugaan pembunuhan berencana", cx2, cy2 - ch * 0.08, P ? 34 : 36, { color: ink, align: "center", maxWidth: cw - 90 });
+  T("kekerasan terhadap anak", cx2, cy2 + ch * 0.08, P ? 34 : 36, { color: ink, align: "center", maxWidth: cw - 90 });
+  T("yang mengakibatkan kematian", cx2, cy2 + ch * 0.24, P ? 34 : 36, { color: red, align: "center", weight: 600, maxWidth: cw - 90 });
+  A = keep;
+}
+function s9(t, p) { // penutup
+  const { W, H, isPortrait: P } = stage, cx = W / 2;
+  T("berkas ini belum selesai", cx, H * (P ? 0.20 : 0.22), P ? 38 : 42,
+    { family: serif, style: "italic", align: "center", alpha: 0.85 });
+  T("uji laboratorium dan pengadilan", cx, H * (P ? 0.20 : 0.22) + 58, P ? 34 : 37,
+    { family: serif, style: "italic", align: "center", alpha: 0.7, maxWidth: stage.safe.w });
+  const q = ease((p - 0.3) / 0.2);
+  T("PENGUNTITAN BUKAN", cx, H * (P ? 0.40 : 0.42), P ? 72 : 92, { weight: 700, align: "center", alpha: q, letterSpacing: 2, maxWidth: stage.safe.w });
+  T("TANDA CINTA.", cx, H * (P ? 0.40 : 0.42) + (P ? 92 : 112), P ? 72 : 92, { weight: 700, align: "center", alpha: q, letterSpacing: 2 });
+  const q2 = ease((p - 0.52) / 0.18);
+  T("ITU TANDA BAHAYA.", cx, H * (P ? 0.40 : 0.42) + (P ? 210 : 248), P ? 64 : 80,
+    { weight: 700, color: red, align: "center", alpha: q2, letterSpacing: 2, maxWidth: stage.safe.w });
+  const q3 = ease((p - 0.7) / 0.18);
+  T("simpan buktinya · beri tahu orang tepercaya · lapor 110", cx, H * (P ? 0.72 : 0.78), P ? 33 : 36,
+    { align: "center", alpha: q3, maxWidth: stage.safe.w });
+  T("Sumber: keterangan Polres Tangerang Selatan, 25 Desember 2026", cx, H * (P ? 0.78 : 0.845), P ? 26 : 27,
+    { family: serif, style: "italic", align: "center", alpha: q3 * 0.65, maxWidth: stage.safe.w });
+}
+const SCENES = [s1, s2, s3, s4, s5, s6, s7, s8, s9];
+
+stage.start((t) => {
+  backdrop(t);
+  let i = BOUNDS.findIndex((b, k) => k > 0 && t < b) - 1;
+  if (i < 0) i = SCENES.length - 1;
+  const start = BOUNDS[i], end = BOUNDS[i + 1], p = clamp((t - start) / (end - start), 0, 1);
+  A = ease((t - start) / 0.45) * (i === SCENES.length - 1 ? 1 : ease((end - t) / 0.45));
+  stage.useCamera({ zoom: 1 + 0.022 * p, x: (i % 2 ? -1 : 1) * 14 * p, y: 6 * Math.sin(p * Math.PI), t },
+    () => SCENES[i](t, p));
+  A = 1;
+  header();
+  captions(t);
+});
+</script>
+</body>
+</html>
