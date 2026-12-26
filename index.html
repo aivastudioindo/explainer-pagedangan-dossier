@@ -72,7 +72,7 @@ function card(x, y, w, h, fill, rot = 0) {
   ctx.shadowBlur = 0; ctx.fillStyle = red; ctx.fillRect(-w / 2, -h / 2, 6, h);
   ctx.restore();
 }
-const ease = x => smoothstep(clamp(x, 0, 1));
+const ease = x => smoothstep(0, 1, clamp(x, 0, 1));
 
 function backdrop(t) {
   const { W, H } = stage;
