@@ -38,7 +38,7 @@ jobs:
               s = s.replace('"pt-female": "pt-BR-FranciscaNeural",',
                             '"pt-female": "pt-BR-FranciscaNeural",\n    "id": "id-ID-ArdiNeural",')
               p.write_text(s)
-          s = p.read_text().replace('"+0%"', '"+15%"')
+          s = p.read_text().replace('"+0%"', '"+15%"').replace("attempts: int = 2", "attempts: int = 5").replace("time.sleep(2)", "time.sleep(4)")
           p.write_text(s)
           print("id voice preset:", '"id": "id-ID-ArdiNeural"' in p.read_text(), "| rate +15%:", '"+15%"' in p.read_text())
           PY
