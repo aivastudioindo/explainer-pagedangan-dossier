@@ -38,7 +38,9 @@ jobs:
               s = s.replace('"pt-female": "pt-BR-FranciscaNeural",',
                             '"pt-female": "pt-BR-FranciscaNeural",\n    "id": "id-ID-ArdiNeural",')
               p.write_text(s)
-          print("id voice preset:", '"id": "id-ID-ArdiNeural"' in p.read_text())
+          s = p.read_text().replace('"+0%"', '"+15%"')
+          p.write_text(s)
+          print("id voice preset:", '"id": "id-ID-ArdiNeural"' in p.read_text(), "| rate +15%:", '"+15%"' in p.read_text())
           PY
       - name: Readcheck dual aspect
         run: |

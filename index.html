@@ -13,15 +13,15 @@ import { createRng, lerp, noise2D, smoothstep, clamp, withAlpha } from "/core/ru
 
 const DUR = 112;
 const LINES = [
-  { at: 0.3,  text: "Dua belas lewat sembilan belas menit, dini hari. Laporan masuk melalui layanan 110. Sekitar tiga belas jam kemudian, terduga pelakunya ditangkap. Namun berkas ini dimulai jauh sebelum malam itu." },
-  { at: 12.3, text: "Pagedangan, Kabupaten Tangerang, 24 Desember 2026. Dua pengendara sepeda motor disiram cairan kimia berbahaya oleh orang tak dikenal. Remaja berinisial A, 17 tahun, meninggal setelah dirawat. Pria yang bersamanya mengalami luka bakar." },
-  { at: 25.3, text: "Menurut polisi, terduga pelakunya pria 42 tahun berinisial A.S., mantan pacar A. Mereka berkenalan pada September. Hubungan itu berakhir pada awal Desember. Selisih usia mereka 25 tahun." },
-  { at: 36.8, text: "Di sinilah arsipnya mulai berbicara. Polisi menyebut A.S. diduga membuntuti A dua kali sebelum kejadian: 12 dan 22 Desember. Dua tanggal. Dua peringatan yang baru terbaca setelah semuanya terlambat." },
-  { at: 48.3, text: "Malam itu, ia diduga menyamar sebagai pengemudi ojek online, mendekati sepeda motor korban, menyiramkan cairan tersebut, lalu pergi. Polisi menduga motifnya sakit hati dan cemburu. Motif pasti masih didalami." },
-  { at: 60.3, text: "Hasil autopsi, menurut polisi, menunjukkan A meninggal akibat trauma cairan kimia asam kuat yang terhirup dan menyumbat saluran napasnya. Cairan itu disebut berasal dari toko milik tersangka di Pasar Kemis." },
-  { at: 72.3, text: "Penyelidikan bergerak cepat. Olah tempat kejadian, keterangan saksi, dan rekaman kamera pengawas mengarah pada satu nama. Pukul 13.30, A.S. ditangkap di rumah temannya di Menteng, Jakarta Pusat." },
-  { at: 84.3, text: "Polisi menyita jeriken sisa cairan kimia, sepeda motor, ponsel, pakaian, corong, dan saringan. A.S. ditahan, dijerat pasal berlapis, termasuk dugaan pembunuhan berencana dan kekerasan terhadap anak yang mengakibatkan kematian." },
-  { at: 96.3, text: "Berkas ini belum selesai. Hasil uji laboratorium dan proses pengadilan masih harus menentukan segalanya. Satu hal perlu diingat: penguntitan bukan tanda cinta. Itu tanda bahaya. Simpan buktinya, beri tahu orang tepercaya, dan laporkan ke 110." },
+  { at: 0.3, text: "Dua belas lewat sembilan belas menit, dini hari. Laporan masuk melalui layanan 110. Sekitar tiga belas jam kemudian, terduga pelakunya ditangkap. Namun berkas ini dimulai jauh sebelum malam itu." },
+  { at: 12.9, text: "Pagedangan, Kabupaten Tangerang, 24 Desember. Dua pengendara sepeda motor disiram cairan kimia berbahaya. Remaja berinisial A, 17 tahun, meninggal setelah dirawat. Pria yang bersamanya luka bakar." },
+  { at: 26.1, text: "Menurut polisi, terduga pelakunya pria 42 tahun, mantan pacar A. Kenal pada September, berakhir awal Desember. Selisih usia mereka 25 tahun." },
+  { at: 37.2, text: "Arsipnya mulai berbicara. Polisi menyebut ia diduga membuntuti A dua kali: 12 dan 22 Desember. Dua peringatan yang baru terbaca setelah semuanya terlambat." },
+  { at: 48.5, text: "Malam itu, ia diduga menyamar sebagai pengemudi ojek online, mendekati sepeda motor korban, menyiramkan cairan tersebut, lalu pergi. Polisi menduga motifnya sakit hati dan cemburu. Motif pasti masih didalami." },
+  { at: 61.1, text: "Hasil autopsi, menurut polisi, menunjukkan A meninggal akibat trauma cairan kimia asam kuat yang terhirup dan menyumbat saluran napasnya. Cairan itu disebut berasal dari toko milik tersangka di Pasar Kemis." },
+  { at: 72.1, text: "Penyelidikan bergerak cepat. Olah tempat kejadian, keterangan saksi, dan rekaman kamera pengawas mengarah pada satu nama. Pukul 13.30, ia ditangkap di rumah temannya di Menteng, Jakarta Pusat." },
+  { at: 84.4, text: "Polisi menyita jeriken sisa cairan, sepeda motor, ponsel, pakaian, corong, dan saringan. Ia ditahan dan dijerat pasal berlapis: dugaan pembunuhan berencana dan kekerasan terhadap anak hingga meninggal." },
+  { at: 96.9, text: "Berkas ini belum selesai. Uji laboratorium dan pengadilan masih harus menentukan segalanya. Ingat: penguntitan bukan tanda cinta. Itu tanda bahaya. Simpan buktinya, beri tahu orang tepercaya, lapor 110." },
 ];
 const BOUNDS = [0, ...LINES.slice(1).map(l => l.at - 0.4), DUR];
 
